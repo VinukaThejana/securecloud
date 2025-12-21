@@ -1,0 +1,37 @@
+use crate::{handler, schemas};
+use utoipa::{
+    Modify, OpenApi,
+    openapi::security::{Http, HttpAuthScheme, SecurityScheme},
+};
+
+#[derive(OpenApi)]
+#[openapi(
+    paths(
+        handler::health
+    ),
+    components(
+        schemas(
+            schemas::error::Response,
+            schemas::health::Response
+        )
+    ),
+    servers(
+        (url = "/api", description = "API Gateway")
+    ),
+    tags(
+        (name = "API Documentation", description = "")
+    ),
+    modifiers(&SecurityAddon)
+)]
+pub struct ApiDoc;
+
+pub struct SecurityAddon;
+impl Modify for SecurityAddon {
+    fn modify(&self, openapi: &mut utoipa::openapi::OpenApi) {
+        let components = openapi.components.get_or_insert_with(Default::default);
+        components.add_security_scheme(
+            "bearer_auth", // This name must be one in #[utoipa::path]
+            SecurityScheme::Http(Http::new(HttpAuthScheme::Bearer)),
+        );
+    }
+}
