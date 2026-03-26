@@ -1,14 +1,10 @@
+use crate::schemas;
 use axum::{
     Json,
     http::{StatusCode, header},
     response::{IntoResponse, Response},
 };
 use validator::ValidationErrors;
-
-use crate::schemas;
-
-pub trait StdErrorExt: std::error::Error + Send + Sync + 'static {}
-impl<T> StdErrorExt for T where T: std::error::Error + Send + Sync + 'static {}
 
 #[derive(Debug, thiserror::Error)]
 pub enum AppError {
@@ -54,6 +50,53 @@ pub enum AppError {
     Other(#[from] anyhow::Error),
 }
 
+pub trait AppErrorResultExt<T> {
+    fn into_bad_request(self) -> Result<T, AppError>;
+    fn into_not_found(self) -> Result<T, AppError>;
+    fn into_conflict(self) -> Result<T, AppError>;
+    fn into_unique_violation(self) -> Result<T, AppError>;
+    fn into_unauthorized(self) -> Result<T, AppError>;
+}
+
+impl<T, E> AppErrorResultExt<T> for Result<T, E>
+where
+    E: Into<anyhow::Error>,
+{
+    fn into_bad_request(self) -> Result<T, AppError> {
+        self.map_err(AppError::into_bad_request)
+    }
+    fn into_not_found(self) -> Result<T, AppError> {
+        self.map_err(AppError::into_not_found)
+    }
+    fn into_conflict(self) -> Result<T, AppError> {
+        self.map_err(AppError::into_conflict)
+    }
+    fn into_unique_violation(self) -> Result<T, AppError> {
+        self.map_err(AppError::into_unique_violation)
+    }
+    fn into_unauthorized(self) -> Result<T, AppError> {
+        self.map_err(AppError::into_unauthorized)
+    }
+}
+
+pub trait AppErrorOptionExt<T> {
+    fn not_found_msg(self, msg: &str) -> Result<T, AppError>;
+    fn bad_request_msg(self, msg: &str) -> Result<T, AppError>;
+    fn unauthorized_msg(self, msg: &str) -> Result<T, AppError>;
+}
+
+impl<T> AppErrorOptionExt<T> for Option<T> {
+    fn not_found_msg(self, msg: &str) -> Result<T, AppError> {
+        self.ok_or_else(|| AppError::not_found(msg))
+    }
+    fn bad_request_msg(self, msg: &str) -> Result<T, AppError> {
+        self.ok_or_else(|| AppError::bad_request(msg))
+    }
+    fn unauthorized_msg(self, msg: &str) -> Result<T, AppError> {
+        self.ok_or_else(|| AppError::unauthorized(msg))
+    }
+}
+
 impl AppError {
     pub fn bad_request(msg: impl Into<String>) -> Self {
         Self::BadRequest {
@@ -61,13 +104,11 @@ impl AppError {
             source: None,
         }
     }
-    pub fn bad_request_with_source<E>(msg: impl Into<String>, source: E) -> Self
-    where
-        E: StdErrorExt,
-    {
+    pub fn into_bad_request(err: impl Into<anyhow::Error>) -> Self {
+        let e = err.into();
         Self::BadRequest {
-            user_message: msg.into(),
-            source: Some(anyhow::Error::new(source)),
+            user_message: e.to_string(),
+            source: Some(e),
         }
     }
 
@@ -77,13 +118,11 @@ impl AppError {
             source: None,
         }
     }
-    pub fn not_found_with_source<E>(msg: impl Into<String>, source: E) -> Self
-    where
-        E: StdErrorExt,
-    {
+    pub fn into_not_found(err: impl Into<anyhow::Error>) -> Self {
+        let e = err.into();
         Self::NotFound {
-            user_message: msg.into(),
-            source: Some(anyhow::Error::new(source)),
+            user_message: e.to_string(),
+            source: Some(e),
         }
     }
 
@@ -93,13 +132,25 @@ impl AppError {
             source: None,
         }
     }
-    pub fn conflict_with_source<E>(msg: impl Into<String>, source: E) -> Self
-    where
-        E: StdErrorExt,
-    {
+    pub fn into_conflict(err: impl Into<anyhow::Error>) -> Self {
+        let e = err.into();
         Self::Conflict {
+            user_message: e.to_string(),
+            source: Some(e),
+        }
+    }
+
+    pub fn unique_violation(msg: impl Into<String>) -> Self {
+        Self::UniqueViolation {
             user_message: msg.into(),
-            source: Some(anyhow::Error::new(source)),
+            source: None,
+        }
+    }
+    pub fn into_unique_violation(err: impl Into<anyhow::Error>) -> Self {
+        let e = err.into();
+        Self::UniqueViolation {
+            user_message: e.to_string(),
+            source: Some(e),
         }
     }
 
@@ -109,23 +160,16 @@ impl AppError {
             source: None,
         }
     }
-    pub fn unauthorized_with_source<E>(msg: impl Into<String>, source: E) -> Self
-    where
-        E: StdErrorExt,
-    {
+    pub fn into_unauthorized(err: impl Into<anyhow::Error>) -> Self {
+        let e = err.into();
         Self::Unauthorized {
-            user_message: msg.into(),
-            source: Some(anyhow::Error::new(source)),
+            user_message: e.to_string(),
+            source: Some(e),
         }
     }
-}
 
-impl AppError {
-    pub fn from_generic_error<E>(err: E) -> Self
-    where
-        E: StdErrorExt,
-    {
-        Self::Other(anyhow::Error::new(err))
+    pub fn from_generic_error(err: impl Into<anyhow::Error>) -> Self {
+        Self::Other(err.into())
     }
 
     fn source_error(&self) -> Option<&anyhow::Error> {
@@ -138,18 +182,16 @@ impl AppError {
             _ => None,
         }
     }
-}
 
-impl AppError {
-    fn get_tag(&self) -> String {
+    fn get_tag(&self) -> &'static str {
         match self {
-            AppError::BadRequest { .. } => String::from("bad_request"),
-            AppError::NotFound { .. } => String::from("not_found"),
-            AppError::Conflict { .. } => String::from("conflict"),
-            AppError::UniqueViolation { .. } => String::from("unique_violation"),
-            AppError::Unauthorized { .. } => String::from("unauthorized"),
-            AppError::Validation(..) => String::from("validation"),
-            AppError::Other(..) => String::from("other"),
+            AppError::BadRequest { .. } => "bad_request",
+            AppError::NotFound { .. } => "not_found",
+            AppError::Conflict { .. } => "conflict",
+            AppError::UniqueViolation { .. } => "unique_violation",
+            AppError::Unauthorized { .. } => "unauthorized",
+            AppError::Validation(..) => "validation",
+            AppError::Other(..) => "other",
         }
     }
 }
@@ -157,47 +199,53 @@ impl AppError {
 impl IntoResponse for AppError {
     fn into_response(self) -> Response {
         let tag = self.get_tag();
-        let (status_code, message) = match &self {
-            AppError::BadRequest { user_message, .. } => (StatusCode::BAD_REQUEST, user_message),
-            AppError::NotFound { user_message, .. } => (StatusCode::NOT_FOUND, user_message),
-            AppError::Conflict { user_message, .. } => (StatusCode::CONFLICT, user_message),
-            AppError::UniqueViolation { user_message, .. } => (StatusCode::CONFLICT, user_message),
-            AppError::Unauthorized { user_message, .. } => (StatusCode::UNAUTHORIZED, user_message),
+
+        let (status_code, client_message) = match &self {
+            AppError::BadRequest { user_message, .. } => {
+                (StatusCode::BAD_REQUEST, user_message.as_str())
+            }
+            AppError::NotFound { user_message, .. } => {
+                (StatusCode::NOT_FOUND, user_message.as_str())
+            }
+            AppError::Conflict { user_message, .. }
+            | AppError::UniqueViolation { user_message, .. } => {
+                (StatusCode::CONFLICT, user_message.as_str())
+            }
+            AppError::Unauthorized { user_message, .. } => {
+                (StatusCode::UNAUTHORIZED, user_message.as_str())
+            }
             AppError::Validation(validation_errors) => {
-                let message = validation_errors
+                let msg = validation_errors
                     .field_errors()
                     .values()
                     .flat_map(|v| v.iter())
-                    .flat_map(|e| e.message.as_ref().map(|m| m.to_string()))
-                    .next()
-                    .unwrap_or_else(|| "invalid input".to_string());
+                    .find_map(|e| e.message.as_ref().map(|m| m.as_ref()))
+                    .unwrap_or("invalid input");
 
-                (StatusCode::BAD_REQUEST, &message.to_string())
+                (StatusCode::BAD_REQUEST, msg)
             }
-            AppError::Other(error) => {
-                log::error!("[{}] unexpected error : {:?}", self.get_tag(), error);
-                (
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    &String::from("something went wrong"),
-                )
-            }
+            AppError::Other(_) => (StatusCode::INTERNAL_SERVER_ERROR, "something went wrong"),
         };
 
-        match (matches!(self, AppError::Other(_)), self.source_error()) {
-            (true, Some(source)) => {
-                log::error!("[{}] {}: {:?}", tag, message, source)
+        match &self {
+            AppError::Other(error) => {
+                log::error!("[{}] unexpected error: {:?}", tag, error);
             }
-            (true, None) => log::error!("[{}] {}", tag, message),
-            (false, Some(source)) => log::info!("[{}] {}: {:?}", tag, message, source),
-            (false, None) => log::info!("[{}] {}", tag, message),
+            _ => {
+                if let Some(source) = self.source_error() {
+                    log::info!("[{}] {}: {:?}", tag, client_message, source);
+                } else {
+                    log::info!("[{}] {}", tag, client_message);
+                }
+            }
         }
 
         (
             status_code,
             [(header::CONTENT_TYPE, "application/json")],
             Json(schemas::error::Response {
-                status: tag,
-                message: message.to_string(),
+                status: tag.to_string(),
+                message: client_message.to_string(),
             }),
         )
             .into_response()
@@ -216,8 +264,4 @@ macro_rules! impl_from_error {
     };
 }
 
-// NOTE: add more error conversions as needed
-impl_from_error!(std::io::Error,);
-
-// TODO: Add your custom error conversions here
-// impl_from_error!(your::Error, another::Error);
+impl_from_error!(std::io::Error, std::string::FromUtf8Error);
