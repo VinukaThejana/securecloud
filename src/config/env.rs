@@ -11,6 +11,12 @@ pub struct Env {
     #[serde(deserialize_with = "deserialize_arc_str")]
     pub environment: Arc<str>,
 
+    #[serde(deserialize_with = "deserialize_arc_str")]
+    pub db_url: Arc<str>,
+
+    #[serde(deserialize_with = "deserialize_arc_str")]
+    pub master_key: Arc<str>,
+
     #[validate(range(min = 8080, max = 8090, message = "must be between 8080 and 8090"))]
     pub port: u16,
 }
