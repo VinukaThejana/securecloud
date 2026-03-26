@@ -1,4 +1,4 @@
-use crate::{handler, schemas};
+use crate::{handler, schemas::error, schemas::health, schemas::patient};
 use utoipa::{
     Modify, OpenApi,
     openapi::security::{Http, HttpAuthScheme, SecurityScheme},
@@ -7,12 +7,15 @@ use utoipa::{
 #[derive(OpenApi)]
 #[openapi(
     paths(
-        handler::health
+        handler::health,
+        handler::patient::create_patient,
     ),
     components(
         schemas(
-            schemas::error::Response,
-            schemas::health::Response
+            error::Response,
+            health::Response,
+            patient::CreatePatientRequest,
+            patient::CreatePatientResponse,
         )
     ),
     servers(

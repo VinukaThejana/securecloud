@@ -1,10 +1,10 @@
+pub mod config;
+pub mod crypto;
+pub mod database;
 pub mod doc;
+pub mod error;
 pub mod handler;
 pub mod middleware;
-
-pub mod config;
-pub mod error;
+pub mod models;
 pub mod schemas;
 pub mod util;
-
-pub mod crypto;

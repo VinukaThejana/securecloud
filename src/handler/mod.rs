@@ -1,3 +1,5 @@
+pub mod patient;
+
 use crate::schemas::health;
 use axum::{
     Json,

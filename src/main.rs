@@ -1,7 +1,11 @@
 use ::log::info;
-use axum::{Router, http::StatusCode, routing::get};
+use axum::{
+    Router,
+    http::StatusCode,
+    routing::{get, post},
+};
 use axum_tmpl::{
-    config::{ENV, log},
+    config::{ENV, log, state::AppState},
     doc::ApiDoc,
     handler,
     util::{governor_conf, governor_err, shutdown},
@@ -22,6 +26,7 @@ use utoipa_swagger_ui::SwaggerUi;
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     log::setup();
+    let state = AppState::new().await;
 
     let governor_conf = governor_conf();
     let governor_limiter = governor_conf.limiter().clone();
@@ -40,7 +45,10 @@ async fn main() -> anyhow::Result<()> {
 
     let app = Router::new()
         .route("/health", get(handler::health))
-        // TODO: Add your routes here
+        .nest(
+            "/patients",
+            Router::new().route("/create", post(handler::patient::create_patient)),
+        )
         .layer(
             ServiceBuilder::new()
                 .layer(TraceLayer::new_for_http())
@@ -55,7 +63,8 @@ async fn main() -> anyhow::Result<()> {
                         .allow_headers(Any),
                 ),
         )
-        .layer(governor_layer);
+        .layer(governor_layer)
+        .with_state(state.clone());
 
     let router = Router::new()
         .merge(SwaggerUi::new("/swagger-ui").url("/api-docs/openapi.json", ApiDoc::openapi()))

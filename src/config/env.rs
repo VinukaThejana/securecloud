@@ -12,7 +12,7 @@ pub struct Env {
     pub environment: Arc<str>,
 
     #[serde(deserialize_with = "deserialize_arc_str")]
-    pub db_url: Arc<str>,
+    pub database_url: Arc<str>,
 
     #[serde(deserialize_with = "deserialize_arc_str")]
     pub master_key: Arc<str>,
