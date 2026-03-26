@@ -6,3 +6,5 @@ pub mod config;
 pub mod error;
 pub mod schemas;
 pub mod util;
+
+pub mod crypto;
