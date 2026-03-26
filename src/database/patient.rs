@@ -1,4 +1,7 @@
-use crate::{error::AppError, models::patient::PatientRow};
+use crate::{
+    error::AppError,
+    models::patient::{PatientRow, PatientSummary},
+};
 use anyhow::Context;
 use sqlx::PgPool;
 use uuid::Uuid;
@@ -63,4 +66,34 @@ pub async fn get(pool: &PgPool, id: Uuid) -> Result<Option<PatientRow>, AppError
         notes_ciphertext: r.notes_ciphertext,
         notes_nonce: r.notes_nonce,
     }))
+}
+
+pub async fn list(pool: &PgPool) -> Result<Vec<PatientSummary>, AppError> {
+    let rows = sqlx::query!(
+        r#"
+        SELECT id, created_at
+        FROM patients
+        ORDER BY created_at DESC
+        "#
+    )
+    .fetch_all(pool)
+    .await
+    .context("Failed to list patients")?;
+
+    Ok(rows
+        .into_iter()
+        .map(|r| PatientSummary {
+            id: r.id,
+            created_at: r.created_at,
+        })
+        .collect())
+}
+
+pub async fn delete(pool: &PgPool, id: Uuid) -> Result<(), AppError> {
+    let result = sqlx::query!("DELETE FROM patients WHERE id = $1", id)
+        .execute(pool)
+        .await
+        .context("Failed to delete patient")?;
+
+    Ok(())
 }
