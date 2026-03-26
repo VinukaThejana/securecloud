@@ -9,7 +9,7 @@ use crate::{
     },
     util::extractor::ValidatedJson,
 };
-use axum::{Json, extract::State, http::StatusCode};
+use axum::{Json, extract::State};
 
 #[utoipa::path(
     post,
@@ -23,10 +23,10 @@ use axum::{Json, extract::State, http::StatusCode};
         (status = 500, description = "internal server error", body = schemas::error::Response)
     )
 )]
-pub async fn create_patient(
+pub async fn create(
     State(state): State<AppState>,
     ValidatedJson(payload): ValidatedJson<CreatePatientRequest>,
-) -> Result<(StatusCode, Json<CreatePatientResponse>), AppError> {
+) -> Result<Json<CreatePatientResponse>, AppError> {
     let key = &state.master_key;
 
     let enc_name = encrypt(key, &payload.name)?;
@@ -48,14 +48,11 @@ pub async fn create_patient(
         .await?
         .ok_or(AppError::not_found("patient not found after creation"))?;
 
-    Ok((
-        StatusCode::CREATED,
-        Json(CreatePatientResponse {
-            id: row.id,
-            created_at: row.created_at,
-            name: payload.name,
-            diagnosis: payload.diagnosis,
-            notes: payload.notes,
-        }),
-    ))
+    Ok(Json(CreatePatientResponse {
+        id: row.id,
+        created_at: row.created_at,
+        name: payload.name,
+        diagnosis: payload.diagnosis,
+        notes: payload.notes,
+    }))
 }

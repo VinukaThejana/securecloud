@@ -47,7 +47,7 @@ async fn main() -> anyhow::Result<()> {
         .route("/health", get(handler::health))
         .nest(
             "/patients",
-            Router::new().route("/create", post(handler::patient::create_patient)),
+            Router::new().route("/create", post(handler::patient::create)),
         )
         .layer(
             ServiceBuilder::new()

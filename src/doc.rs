@@ -8,7 +8,7 @@ use utoipa::{
 #[openapi(
     paths(
         handler::health,
-        handler::patient::create_patient,
+        handler::patient::create,
     ),
     components(
         schemas(
