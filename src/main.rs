@@ -1,16 +1,12 @@
 use ::log::info;
-use axum::{
-    Router,
-    http::StatusCode,
-    routing::{delete, get, post},
-};
-use axum_tmpl::{
+use axum::{Router, http::StatusCode, routing::get};
+use envmode::EnvMode;
+use securecloud::{
     config::{ENV, log, state::AppState},
     doc::ApiDoc,
-    handler,
+    handler, routes,
     util::{governor_conf, governor_err, shutdown},
 };
-use envmode::EnvMode;
 use std::{net::SocketAddr, time::Duration};
 use tokio::{net::TcpListener, time};
 use tower::ServiceBuilder;
@@ -45,14 +41,7 @@ async fn main() -> anyhow::Result<()> {
 
     let app = Router::new()
         .route("/health", get(handler::health))
-        .nest(
-            "/patients",
-            Router::new()
-                .route("/", post(handler::patient::create))
-                .route("/", get(handler::patient::list))
-                .route("/{id}", get(handler::patient::get_by_id))
-                .route("/{id}", delete(handler::patient::delete_by_id)),
-        )
+        .nest("/patients", routes::patients::router())
         .layer(
             ServiceBuilder::new()
                 .layer(TraceLayer::new_for_http())
