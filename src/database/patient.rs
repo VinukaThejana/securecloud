@@ -90,7 +90,7 @@ pub async fn list(pool: &PgPool) -> Result<Vec<PatientSummary>, AppError> {
 }
 
 pub async fn delete(pool: &PgPool, id: Uuid) -> Result<(), AppError> {
-    let result = sqlx::query!("DELETE FROM patients WHERE id = $1", id)
+    sqlx::query!("DELETE FROM patients WHERE id = $1", id)
         .execute(pool)
         .await
         .context("Failed to delete patient")?;

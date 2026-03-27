@@ -4,6 +4,8 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 use validator::Validate;
 
+use crate::models::patient::PatientSummary;
+
 #[derive(Debug, Deserialize, Validate, ToSchema)]
 pub struct CreatePatientRequest {
     #[schema(example = "John Doe", min_length = 2, max_length = 100)]
@@ -35,7 +37,7 @@ pub struct CreatePatientRequest {
 }
 
 #[derive(Debug, Serialize, ToSchema)]
-pub struct CreatePatientResponse {
+pub struct PatientResponse {
     #[schema(example = "123e4567-e89b-12d3-a456-426614174000")]
     pub id: Uuid,
 
@@ -52,7 +54,7 @@ pub struct CreatePatientResponse {
     pub notes: String,
 }
 
-impl CreatePatientResponse {
+impl PatientResponse {
     pub fn new(
         id: Uuid,
         created_at: DateTime<Utc>,
@@ -67,5 +69,16 @@ impl CreatePatientResponse {
             diagnosis,
             notes,
         }
+    }
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct PatientSummaryResponse {
+    pub patients: Vec<PatientSummary>,
+}
+
+impl From<Vec<PatientSummary>> for PatientSummaryResponse {
+    fn from(patients: Vec<PatientSummary>) -> Self {
+        Self { patients }
     }
 }

@@ -2,7 +2,7 @@ use ::log::info;
 use axum::{
     Router,
     http::StatusCode,
-    routing::{get, post},
+    routing::{delete, get, post},
 };
 use axum_tmpl::{
     config::{ENV, log, state::AppState},
@@ -47,7 +47,11 @@ async fn main() -> anyhow::Result<()> {
         .route("/health", get(handler::health))
         .nest(
             "/patients",
-            Router::new().route("/create", post(handler::patient::create)),
+            Router::new()
+                .route("/", post(handler::patient::create))
+                .route("/", get(handler::patient::list))
+                .route("/{id}", get(handler::patient::get_by_id))
+                .route("/{id}", delete(handler::patient::delete_by_id)),
         )
         .layer(
             ServiceBuilder::new()

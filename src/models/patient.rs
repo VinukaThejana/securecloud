@@ -1,10 +1,14 @@
 use chrono::{DateTime, Utc};
 use serde::Serialize;
+use utoipa::ToSchema;
 use uuid::Uuid;
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, ToSchema)]
 pub struct PatientSummary {
+    #[schema(example = "123e4567-e89b-12d3-a456-426614174000")]
     pub id: Uuid,
+
+    #[schema(example = "2026-03-26T16:22:55Z")]
     pub created_at: DateTime<Utc>,
 }
 

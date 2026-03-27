@@ -6,5 +6,6 @@ pub mod error;
 pub mod handler;
 pub mod middleware;
 pub mod models;
+pub mod routes;
 pub mod schemas;
 pub mod util;
